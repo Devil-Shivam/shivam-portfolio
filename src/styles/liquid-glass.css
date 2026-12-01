@@ -1,0 +1,110 @@
+/* ==========================================================================
+   LIQUID GLASS — shared button language
+   Sheen follows the pointer via --lg-x / --lg-y (set in App.jsx)
+   ========================================================================== */
+:root {
+  --lg-fill: linear-gradient(160deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.22) 48%, rgba(255,255,255,.4) 100%);
+  --lg-edge: rgba(255,255,255,.85);
+  --lg-ink: #14171f;
+  --lg-shadow: 0 10px 28px rgba(20,23,31,.14), 0 2px 6px rgba(20,23,31,.08);
+  --lg-coral-fill: linear-gradient(160deg, rgba(255,120,96,.92) 0%, rgba(235,65,42,.82) 55%, rgba(205,48,28,.9) 100%);
+}
+
+.ed-cta-link,
+.ed-top-btn,
+.ed-copy-btn,
+.ed-filter-btn,
+.profile-card .profile-card__contact,
+.curved-input button {
+  --lg-x: 50%;
+  --lg-y: 0%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--lg-edge);
+  border-radius: 999px;
+  background: var(--lg-fill);
+  color: var(--lg-ink);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 -1.5px 3px rgba(20,23,31,.12),
+    inset 0 0 14px rgba(255,255,255,.35);
+  transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background .3s ease, color .2s ease;
+}
+
+/* Static liquid-glass surface: no moving spotlight or hover sheen. */
+
+/* sizes */
+.ed-cta-link { padding: 13px 24px; border-bottom: 1px solid var(--lg-edge) !important; font-size: 14px; }
+.ed-top-btn { padding: 10px 20px; border-bottom: 1px solid var(--lg-edge) !important; color: var(--lg-ink) !important; }
+.ed-copy-btn { padding: 11px 20px; border-color: var(--lg-edge) !important; background: var(--lg-fill) !important; }
+.ed-cta-link:hover, .ed-top-btn:hover { color: var(--lg-ink) !important; border-color: var(--lg-edge) !important; }
+.ed-copy-btn:hover { background: var(--lg-fill) !important; border-color: var(--lg-edge) !important; }
+.ed-cta-link__arrow { color: #eb412a; }
+
+/* filter tabs: glass track + glass pills */
+.ed-toolkit__filters,
+.ed-about .ed-toolkit__filters {
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.28);
+  border: 1px solid rgba(255,255,255,.7);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 2px rgba(20,23,31,.08);
+}
+.ed-filter-btn {
+  padding: 7px 14px;
+  font-size: 12px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: #4b5262;
+}
+.ed-filter-btn::before { opacity: 0; }
+.ed-filter-btn:hover { box-shadow: none; transform: none; color: var(--lg-ink); }
+.ed-filter-btn:hover::before { opacity: .6; }
+.ed-filter-btn.is-active {
+  background: var(--lg-coral-fill);
+  border-color: rgba(255,255,255,.55);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(235,65,42,.32), inset 0 1.5px 0 rgba(255,255,255,.6), inset 0 -2px 4px rgba(120,20,8,.25);
+}
+.ed-filter-btn.is-active::before { opacity: .8; }
+
+/* coral primary glass (Send + profile card Contact) */
+.curved-input button,
+.profile-card .profile-card__contact {
+  background: var(--lg-coral-fill) !important;
+  border-color: rgba(255,255,255,.55) !important;
+  color: #fff !important;
+  box-shadow:
+    0 10px 24px rgba(235,65,42,.34),
+    inset 0 1.5px 0 rgba(255,255,255,.65),
+    inset 0 -2px 4px rgba(120,20,8,.28);
+}
+.curved-input button:hover,
+.profile-card .profile-card__contact:hover {
+  filter: none !important;
+  background: var(--lg-coral-fill) !important;
+  box-shadow:
+    0 16px 32px rgba(235,65,42,.42),
+    inset 0 1.5px 0 rgba(255,255,255,.8),
+    inset 0 -2px 4px rgba(120,20,8,.28);
+}
+.profile-card .profile-card__contact { height: 38px; padding: 0 18px; gap: 7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-cta-link, .ed-top-btn, .ed-copy-btn, .ed-filter-btn,
+  .profile-card .profile-card__contact, .curved-input button { transition: none; }
+}
