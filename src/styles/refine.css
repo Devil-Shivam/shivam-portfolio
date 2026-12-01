@@ -1,0 +1,127 @@
+/* ==========================================================================
+   REFINEMENT LAYER — unified type, tighter scale & spacing, scroll transitions
+   Loaded last so it overrides earlier layers.
+   ========================================================================== */
+
+/* ---------- 1. One consistent type system ---------- */
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-family: var(--font-sans);
+}
+
+html { scroll-behavior: auto; }
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+button, input, textarea, select { font-family: inherit; }
+
+/* Former monospace labels keep aligned digits */
+.ed-chapter__num,
+.ed-ledger-num,
+.ed-discipline__num,
+.ed-dir-label,
+.aww-rail__counter,
+.aww-interlude__chunk { font-variant-numeric: tabular-nums; }
+
+/* ---------- 2. Tighter type scale ---------- */
+.ed-display { letter-spacing: -0.035em; line-height: 1.06; }
+.ed-about__headline { font-size: clamp(30px, 4.2vw, 60px); }
+.ed-edu-headline { font-size: clamp(28px, 3.4vw, 46px); }
+.ed-exp-headline { font-size: clamp(28px, 3.6vw, 50px); }
+.ed-contact__headline { font-size: clamp(36px, 5.6vw, 80px); }
+.work h2 { font-size: clamp(26px, 3.2vw, 42px); }
+
+.ed-about__lead { font-size: clamp(15px, 1.35vw, 19px); }
+.ed-ledger-course { font-size: clamp(15px, 1.4vw, 19px); }
+.ed-discipline__title { font-size: clamp(15px, 1.35vw, 18px); }
+
+.ed-about__body,
+.ed-edu-intro,
+.ed-exp-summary,
+.ed-contact__prompt { font-size: 14px; }
+.ed-discipline__desc,
+.ed-dir-value { font-size: 13px; }
+.ed-chapter, .ed-meta-note { font-size: 12px; }
+.ed-chapter__num { font-size: 11px; }
+.ed-about__col-label,
+.ed-dir-label { font-size: 10px; }
+.aww-interlude__chunk { font-size: 10px; gap: 22px; padding-right: 22px; }
+
+/* ---------- 3. Reduced margins & padding ---------- */
+.ed-shell { padding: clamp(56px, 6vw, 92px) clamp(18px, 4vw, 56px); }
+.ed-header-bar { padding-bottom: 12px; }
+.ed-about__thesis { padding: clamp(26px, 3.4vw, 48px) 0 clamp(22px, 3vw, 40px); }
+.ed-about__columns { gap: clamp(22px, 3vw, 44px); padding-top: clamp(22px, 3vw, 40px); }
+.ed-about__col-label { margin-bottom: 14px; }
+.ed-about__body { margin-bottom: 20px; }
+.ed-edu-split { gap: clamp(22px, 3.4vw, 56px); padding-top: clamp(22px, 3vw, 40px); }
+.ed-edu-intro { margin-bottom: 22px; }
+.ed-ledger-trigger { padding: 18px 14px; }
+.ed-exp-head { gap: clamp(18px, 3vw, 44px); padding: clamp(26px, 3.4vw, 46px) 0 clamp(22px, 3vw, 38px); }
+.ed-exp-stage { gap: clamp(22px, 3.4vw, 56px); }
+.ed-discipline { padding: 16px 10px; }
+.ed-contact__hero { padding: clamp(30px, 4.2vw, 58px) 0 clamp(22px, 3vw, 38px); }
+.ed-contact__grid { gap: clamp(22px, 3.4vw, 56px); }
+.ed-dir-row { padding: 11px 0; }
+.ed-colophon { padding-top: clamp(36px, 4.5vw, 64px); }
+.section-pad { padding: clamp(56px, 6vw, 88px) clamp(18px, 5vw, 72px); }
+.aww-interlude { padding: 10px 0; }
+
+@media (max-width: 760px) {
+  .ed-shell { padding: 52px 16px; }
+  .section-pad { padding: 52px 16px; }
+  .ed-about__columns { gap: 26px; }
+  .ed-ledger-trigger { padding: 14px 8px; }
+  .ed-ledger-details { padding: 0 8px 16px 52px; }
+  .ed-discipline { padding: 14px 6px; }
+  .ed-about__headline { font-size: clamp(28px, 8.6vw, 38px); }
+  .ed-edu-headline, .ed-exp-headline { font-size: clamp(26px, 7.8vw, 34px); }
+  .ed-contact__headline { font-size: clamp(34px, 11vw, 48px); }
+  .hero { min-height: 520px; }
+  .hero__footer-left, .hero__footer-right { font-size: 9px; bottom: 13%; }
+  .hero__footer-left { left: 16px; }
+  .hero__footer-right { right: 16px; }
+}
+
+/* Old nav wrapper is no longer rendered; keep sections clear of the fixed bar */
+section[id] { scroll-margin-top: 0; }
+
+/* ---------- 4. Scroll-scrubbed section transitions ----------
+   --aww-enter (0→1) is driven by scroll position in useAwwwardsScroll.
+   Incoming content rises & fades in as its section slides up over the
+   previous one, which recedes (scale + veil) underneath. */
+.aww-stage:not(.aww-stage--preserve) .ed-shell,
+.aww-stage .work > :not(.work-flux) {
+  transform: translate3d(0, calc((1 - var(--aww-enter)) * 120px), 0);
+  opacity: calc(0.15 + var(--aww-enter) * 0.85);
+  will-change: transform, opacity;
+}
+
+.aww-interlude__track { will-change: transform; }
+
+.aww-stage[data-exiting='true'] .aww-stage__inner {
+  transform: scale(calc(1 - var(--aww-exit) * 0.06)) translate3d(0, calc(var(--aww-exit) * 40px), 0);
+}
+
+.aww-stage__veil { opacity: calc(var(--aww-exit) * 0.45); }
+
+/* Hide page content until the preloader begins its exit */
+main.is-booting .snav,
+main.is-booting .mnav-bar,
+main.is-booting .aww-rail { opacity: 0; }
+main.is-loaded .snav,
+main.is-loaded .mnav-bar,
+main.is-loaded .aww-rail { opacity: 1; transition: opacity 0.6s ease 0.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aww-stage:not(.aww-stage--preserve) .ed-shell,
+  .aww-stage .work > :not(.work-flux) { transform: none; opacity: 1; }
+}

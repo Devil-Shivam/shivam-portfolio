@@ -1,0 +1,134 @@
+/* ---------- Desktop pill nav ---------- */
+.snav {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(244, 245, 247, 0.72);
+  border: 1px solid rgba(20, 23, 31, 0.08);
+  box-shadow: 0 10px 30px -18px rgba(20, 23, 31, 0.4);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.snav__list { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.snav__link {
+  display: block;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(20, 23, 31, 0.62);
+  text-decoration: none;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.snav__link:hover { color: #14171f; background: rgba(20, 23, 31, 0.05); }
+.snav__link.is-active { color: #f4f5f7; background: #14171f; }
+
+/* ---------- Mobile bar + hamburger ---------- */
+.mnav-bar, .mnav { display: none; }
+
+@media (max-width: 760px) {
+  .snav { display: none; }
+
+  .mnav-bar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 6px 6px 16px;
+    border-radius: 999px;
+    background: rgba(244, 245, 247, 0.8);
+    border: 1px solid rgba(20, 23, 31, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+  .menu-open .mnav-bar { background: transparent; border-color: transparent; backdrop-filter: none; }
+  .mnav-bar__brand {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #14171f;
+    text-decoration: none;
+    transition: color 0.3s ease;
+  }
+  .mnav-bar__brand span { color: #eb412a; }
+  .menu-open .mnav-bar__brand { color: #f4f5f7; }
+
+  .mnav-toggle {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: #14171f;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mnav-toggle span {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    height: 1.5px;
+    background: #f4f5f7;
+    transition: transform 0.35s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  .mnav-toggle span:first-child { transform: translateY(-3px); }
+  .mnav-toggle span:last-child { transform: translateY(3px); }
+  .mnav-toggle.is-open { background: #eb412a; }
+  .mnav-toggle.is-open span:first-child { transform: rotate(45deg); }
+  .mnav-toggle.is-open span:last-child { transform: rotate(-45deg); }
+
+  .mnav {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 84px 22px 26px;
+    background: #0d0f14;
+    color: #f4f5f7;
+    clip-path: circle(0 at calc(100% - 36px) 36px);
+    visibility: hidden;
+    transition: clip-path 0.6s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s linear 0.6s;
+  }
+  .mnav.is-open {
+    clip-path: circle(150% at calc(100% - 36px) 36px);
+    visibility: visible;
+    transition: clip-path 0.6s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s;
+  }
+  .mnav__list { margin: 0; padding: 0; list-style: none; }
+  .mnav__list li { overflow: hidden; border-bottom: 1px solid rgba(244, 245, 247, 0.1); }
+  .mnav__link {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 12px 0;
+    font-size: clamp(30px, 10vw, 44px);
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    color: #f4f5f7;
+    text-decoration: none;
+    transform: translateY(100%);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mnav.is-open .mnav__link {
+    transform: translateY(0);
+    transition-delay: calc(0.18s + var(--i) * 0.05s);
+  }
+  .mnav__link.is-active { color: #eb412a; }
+  .mnav__num { font-size: 11px; letter-spacing: 0.04em; color: rgba(244, 245, 247, 0.45); font-variant-numeric: tabular-nums; }
+  .mnav__foot { margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 245, 247, 0.5); }
+
+  .menu-open, .menu-open body { overflow: hidden; }
+}

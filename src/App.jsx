@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import GooeyNav from './components/GooeyNav.jsx';
+import SiteNav from './components/SiteNav.jsx';
+import Preloader from './components/Preloader.jsx';
 import FlexCarousel from './components/FlexCarousel.jsx';
 import PortfolioHero from './components/PortfolioHero.jsx';
 import TargetCursor from './components/TargetCursor.jsx';
@@ -11,7 +12,6 @@ import CurvedInput from './components/CurvedInput.jsx';
 import Oneko from 'react-cursor-cat';
 import {
   ChapterRail,
-  PageTransitionCurtain,
   RevealLine,
   SectionStage,
   useAwwwardsScroll
@@ -19,6 +19,7 @@ import {
 import projects from './data/projects.js';
 import './styles/awwwards.css';
 import './styles/liquid-glass.css';
+import './styles/refine.css';
 
 const SECTIONS = [
   { id: 'home', label: 'Home', num: '00', dark: false },
@@ -29,10 +30,32 @@ const SECTIONS = [
   { id: 'contact', label: 'Contact', num: '05', dark: false }
 ];
 
-const NAV_ITEMS = SECTIONS.map((section) => ({
-  label: section.label,
-  href: '#'
-}));
+// Cap WebGL backgrounds at 1x pixel ratio — they are soft gradients, so this
+// cuts GPU fill cost by up to 4x on retina screens without visible loss.
+const FLUX_DPR = 1;
+
+function useFinePointer() {
+  const [fine, setFine] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => setFine(mq.matches);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return fine;
+}
+
+// Isolated so the per-second clock tick doesn't re-render the whole page.
+function LocalTime() {
+  const [time, setTime] = useState(formatISTTime);
+  useEffect(() => {
+    const id = window.setInterval(() => setTime(formatISTTime()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <span className="ed-dir-value">{time}</span>;
+}
 
 const FOCUS_AREAS = [
   { num: '01', name: 'Interface Craft' },
@@ -148,14 +171,9 @@ export default function App() {
   const [activeDiscipline, setActiveDiscipline] = useState(0);
   const [mailStatus, setMailStatus] = useState({ type: '', text: '' });
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [istTime, setIstTime] = useState(formatISTTime);
-  const [curtain, setCurtain] = useState({
-    phase: 'idle',
-    chapterNumber: '01',
-    chapterLabel: 'About'
-  });
-
-  const transitionTimersRef = useRef([]);
+  const [loaded, setLoaded] = useState(false);
+  const finePointer = useFinePointer();
+  const handleLoaded = useCallback(() => setLoaded(true), []);
   const sectionIds = useMemo(() => SECTIONS.map((s) => s.id), []);
 
   const handleActiveChange = useCallback((nextIdx) => {
@@ -164,61 +182,18 @@ export default function App() {
 
   const { lockTracking } = useAwwwardsScroll(sectionIds, handleActiveChange);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setIstTime(formatISTTime()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      transitionTimersRef.current.forEach((t) => window.clearTimeout(t));
-    };
-  }, []);
-
+  // Direct smooth scroll — no curtain / click animation.
   const transitionToSection = useCallback(
     (index) => {
       const target = SECTIONS[index];
       if (!target) return;
-
       const el = document.getElementById(target.id);
       if (!el) return;
-
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       setActiveIndex(index);
-
-      if (reduced) {
-        el.scrollIntoView({ behavior: 'auto', block: 'start' });
-        return;
-      }
-
-      transitionTimersRef.current.forEach((t) => window.clearTimeout(t));
-      transitionTimersRef.current = [];
-
-      lockTracking(2100);
-      // Let GooeyNav finish its 780ms liquid-pill animation before the page curtain starts.
-      const startCurtain = window.setTimeout(() => {
-        setCurtain({
-          phase: 'enter',
-          chapterNumber: target.num,
-          chapterLabel: target.label
-        });
-      }, 840);
-
-      const t1 = window.setTimeout(() => {
-        setCurtain((prev) => ({ ...prev, phase: 'hold' }));
-        const top = el.getBoundingClientRect().top + window.scrollY;
-        window.scrollTo({ top, behavior: 'auto' });
-      }, 1270);
-
-      const t2 = window.setTimeout(() => {
-        setCurtain((prev) => ({ ...prev, phase: 'exit' }));
-      }, 1380);
-
-      const t3 = window.setTimeout(() => {
-        setCurtain((prev) => ({ ...prev, phase: 'idle' }));
-      }, 1980);
-
-      transitionTimersRef.current = [startCurtain, t1, t2, t3];
+      lockTracking(900);
+      const top = index === 0 ? 0 : el.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
     },
     [lockTracking]
   );
@@ -272,9 +247,13 @@ export default function App() {
   };
 
   return (
-    <main onClick={handleMainClick}>
-    <Oneko catColor="#eb412a" catSize={48} catShadow={0.4} catSpeed={0.25} catIdleAnimation="idle" catIdleDelay={5000} />
-            <TargetCursor
+    <main onClick={handleMainClick} className={loaded ? 'is-loaded' : 'is-booting'}>
+      <Preloader onDone={handleLoaded} />
+      {loaded && finePointer && (
+        <Oneko catColor="#eb412a" catSize={48} catShadow={0.4} catSpeed={0.25} catIdleAnimation="idle" catIdleDelay={5000} />
+      )}
+      {loaded && finePointer && (
+      <TargetCursor
         targetSelector="a, button, input, [role='button'], .cursor-target"
         cursorColor="#eb412a"
         cursorColorOnTarget={isDarkSection ? '#f4f5f7' : '#181b22'}
@@ -283,27 +262,9 @@ export default function App() {
         parallaxOn
         blendMode="normal"
       />
+      )}
 
-      <PageTransitionCurtain state={curtain} />
-
-      <div className="site-nav">
-        <GooeyNav
-          items={NAV_ITEMS}
-          activeIndex={activeIndex}
-          onChange={(index) => transitionToSection(index)}
-          initialActiveIndex={0}
-          theme={isDarkSection ? 'dark' : 'light'}
-          size="md"
-          frame
-          particleCount={15}
-          spread={56}
-          animationTime={780}
-          timeVariance={120}
-          gooeyness={0.5}
-          wobble={0.5}
-          hoverEffect
-        />
-      </div>
+      <SiteNav sections={SECTIONS} activeIndex={activeIndex} onSelect={transitionToSection} />
 
       <ChapterRail
         sections={SECTIONS}
@@ -335,9 +296,10 @@ export default function App() {
               speed={0.32}
               scale={1.8}
               turbulence={0.75}
-              mouseInteraction
+              dpr={FLUX_DPR}
+              mouseInteraction={finePointer}
               mouseStrength={0.65}
-              clickSwirl
+              clickSwirl={finePointer}
               opacity={0.58}
               lightMode
               transparent
@@ -452,9 +414,10 @@ export default function App() {
               speed={0.3}
               scale={1.8}
               turbulence={0.75}
-              mouseInteraction
+              dpr={FLUX_DPR}
+              mouseInteraction={finePointer}
               mouseStrength={0.65}
-              clickSwirl
+              clickSwirl={finePointer}
               opacity={0.5}
               lightMode
               transparent
@@ -576,9 +539,10 @@ export default function App() {
               speed={0.32}
               scale={1.8}
               turbulence={0.75}
-              mouseInteraction
+              dpr={FLUX_DPR}
+              mouseInteraction={finePointer}
               mouseStrength={0.65}
-              clickSwirl
+              clickSwirl={finePointer}
               opacity={0.6}
               lightMode
               transparent
@@ -685,9 +649,10 @@ export default function App() {
               speed={0.3}
               scale={1.8}
               turbulence={0.75}
-              mouseInteraction
+              dpr={FLUX_DPR}
+              mouseInteraction={finePointer}
               mouseStrength={0.55}
-              clickSwirl
+              clickSwirl={finePointer}
               opacity={0.5}
               lightMode
               transparent
@@ -752,9 +717,10 @@ export default function App() {
               speed={0.34}
               scale={1.8}
               turbulence={0.8}
-              mouseInteraction
+              dpr={FLUX_DPR}
+              mouseInteraction={finePointer}
               mouseStrength={0.7}
-              clickSwirl
+              clickSwirl={finePointer}
               opacity={0.62}
               lightMode
               transparent
@@ -830,7 +796,7 @@ export default function App() {
                 </div>
                 <div className="ed-dir-row">
                   <span className="ed-dir-label">Local Time</span>
-                  <span className="ed-dir-value">{istTime}</span>
+                  <LocalTime />
                 </div>
                 <div className="ed-dir-row">
                   <span className="ed-dir-label">Availability</span>

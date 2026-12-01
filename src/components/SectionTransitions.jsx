@@ -16,7 +16,11 @@ export function useAwwwardsScroll(sectionIds, onActiveChange) {
     const bridges = Array.from(document.querySelectorAll('[data-aww-bridge-path]'));
     const ribbons = Array.from(document.querySelectorAll('[data-aww-ribbon]'));
     const progressEl = document.querySelector('[data-aww-progress-fill]');
+    const sectionEls = sectionIds.map((id) => document.getElementById(id));
 
+    const stageCache = stages.map(() => ({ enter: -1, exit: -1, exiting: false }));
+    const bridgeHosts = bridges.map((pathEl) => pathEl.closest('[data-aww-stage]'));
+    const bridgeCache = bridges.map(() => -1);
     let raf = 0;
 
     const update = () => {
@@ -31,43 +35,51 @@ export function useAwwwardsScroll(sectionIds, onActiveChange) {
       }
 
       if (!reduced) {
-        stages.forEach((stage) => {
+        stages.forEach((stage, i) => {
           const rect = stage.getBoundingClientRect();
+          const cache = stageCache[i];
+          // Far off-screen stages are pinned to their resting values and skipped.
+          const offscreen = rect.bottom < -vh * 0.5 || rect.top > vh * 1.5;
           const preserveCanvas = stage.dataset.awwPreserve === 'true';
 
-          // Exit starts only once the section's bottom enters the viewport and the next section sweeps up
-          const exitRaw = rect.bottom < vh ? (vh - rect.bottom) / (vh * 0.92) : 0;
-          const exit = clamp01(exitRaw);
+          // Exit: once the section's bottom rises into the viewport the next section sweeps over it
+          const exit = offscreen ? (rect.bottom < 0 ? 1 : 0) : clamp01(rect.bottom < vh ? (vh - rect.bottom) / (vh * 0.9) : 0);
+          // Enter: 0 when the section's top sits at the bottom edge, 1 when it reaches ~25% from the top
+          const enter = offscreen ? (rect.top > vh ? 0 : 1) : clamp01((vh - rect.top) / (vh * 0.75));
+          const exitVal = preserveCanvas ? exit * 0.6 : exit;
 
-          // Enter progress: 0 when section top is at bottom of viewport, 1 when it reaches upper viewport
-          const enterRaw = (vh - rect.top) / (vh * 0.82);
-          const enter = clamp01(enterRaw);
-
-          stage.style.setProperty('--aww-enter', enter.toFixed(4));
-          stage.style.setProperty('--aww-exit', preserveCanvas ? (exit * 0.6).toFixed(4) : exit.toFixed(4));
-
-          if (exit > 0.003) {
-            stage.setAttribute('data-exiting', 'true');
-          } else {
-            stage.removeAttribute('data-exiting');
+          if (Math.abs(cache.enter - enter) > 0.0015) {
+            cache.enter = enter;
+            // easeOutCubic for a tactile, decelerating rise
+            const eased = 1 - Math.pow(1 - enter, 3);
+            stage.style.setProperty('--aww-enter', eased.toFixed(4));
+          }
+          if (Math.abs(cache.exit - exitVal) > 0.0015) {
+            cache.exit = exitVal;
+            stage.style.setProperty('--aww-exit', exitVal.toFixed(4));
+            const exiting = exitVal > 0.003 && exitVal < 0.999;
+            if (exiting !== cache.exiting) {
+              cache.exiting = exiting;
+              if (exiting) stage.setAttribute('data-exiting', 'true');
+              else stage.removeAttribute('data-exiting');
+            }
           }
         });
 
-        // Dynamically flatten each curved section bridge from an expressive arch into a sharp horizon
-        bridges.forEach((pathEl) => {
-          const host = pathEl.closest('[data-aww-stage]');
+        // Flatten each curved section bridge from an expressive arch into a sharp horizon
+        bridges.forEach((pathEl, i) => {
+          const host = bridgeHosts[i];
           if (!host) return;
           const rect = host.getBoundingClientRect();
-          // Progress 0 when approaching bottom -> 1 when top passes upper-mid viewport
           const p = clamp01((vh - rect.top) / (vh * 0.88));
-          // Ease out cubic for tactile flattening
           const eased = 1 - Math.pow(1 - p, 3);
-          const archPeak = Math.max(0, (1 - eased) * 96);
-          const d = `M 0 100 Q 500 ${100 - archPeak.toFixed(2)} 1000 100 L 1000 104 L 0 104 Z`;
-          pathEl.setAttribute('d', d);
+          const archPeak = Math.round(Math.max(0, (1 - eased) * 96) * 10) / 10;
+          if (archPeak === bridgeCache[i]) return;
+          bridgeCache[i] = archPeak;
+          pathEl.setAttribute('d', `M 0 100 Q 500 ${(100 - archPeak).toFixed(1)} 1000 100 L 1000 104 L 0 104 Z`);
         });
 
-        // Subtle kinetic parallax shift on interlude ribbons
+        // Kinetic parallax shift on interlude ribbons
         ribbons.forEach((ribbon, idx) => {
           const rect = ribbon.getBoundingClientRect();
           if (rect.bottom < -120 || rect.top > vh + 120) return;
@@ -83,8 +95,7 @@ export function useAwwwardsScroll(sectionIds, onActiveChange) {
         const marker = Math.min(vh * 0.36, 260);
         let nextActive = activeRef.current;
 
-        sectionIds.forEach((id, index) => {
-          const el = document.getElementById(id);
+        sectionEls.forEach((el, index) => {
           if (!el) return;
           const rect = el.getBoundingClientRect();
           if (rect.top <= marker && rect.bottom > marker) {

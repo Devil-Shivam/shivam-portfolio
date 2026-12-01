@@ -36,7 +36,7 @@ export default function PortfolioHero() {
       alpha: true,
       powerPreference: 'high-performance'
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(0xdfe2e7, 0);
 
     const scene = new THREE.Scene();
@@ -229,21 +229,38 @@ export default function PortfolioHero() {
     Promise.race([fontReady, new Promise((resolve) => { fontTimeout = window.setTimeout(resolve, 1500); })]).then(() => {
       if (disposed) return;
       initBox();
-      const animate = () => {
-        if (disposed) return;
-        raf = window.requestAnimationFrame(animate);
-        const time = clock.getElapsedTime();
-        animatedMaterials.forEach((material) => { material.uniforms.uTime.value = time; });
-        renderer.render(scene, camera);
-      };
-      animate();
+      started = true;
+      if (visible && !document.hidden) animate();
     });
+
+    // Only render while the hero is on screen and the tab is visible.
+    let started = false;
+    let visible = true;
+    const animate = () => {
+      raf = 0;
+      if (disposed || !visible || document.hidden) return;
+      raf = window.requestAnimationFrame(animate);
+      const time = clock.getElapsedTime();
+      animatedMaterials.forEach((material) => { material.uniforms.uTime.value = time; });
+      renderer.render(scene, camera);
+    };
+    const resume = () => {
+      if (started && !raf && visible && !document.hidden) animate();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      resume();
+    });
+    observer.observe(canvas);
+    document.addEventListener('visibilitychange', resume);
 
     return () => {
       disposed = true;
       window.cancelAnimationFrame(raf);
       window.clearTimeout(fontTimeout);
       window.removeEventListener('resize', handleResize);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', resume);
       resources.forEach((resource) => resource.dispose?.());
       renderer.dispose();
       window.requestAnimationFrame(() => {
