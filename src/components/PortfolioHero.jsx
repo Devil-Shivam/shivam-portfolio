@@ -16,10 +16,19 @@ export default function PortfolioHero() {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
+    // Hardware-aware quality tier: keep the full desktop scene, reduce only
+    // render/texture workload on constrained devices.
+    const memory = navigator.deviceMemory || 4;
+    const cores = navigator.hardwareConcurrency || 4;
+    const constrained = Boolean(navigator.connection?.saveData) || memory <= 2 || cores <= 4;
+    const mediumPower = !constrained && (memory <= 4 || cores <= 6);
+    const textureWidth = constrained ? 2048 : mediumPower ? 3072 : TEX_W;
+    const textureHeight = constrained ? 320 : mediumPower ? 480 : TEX_H;
+    const antialias = !constrained;
     const context = canvas.getContext('webgl2', {
       alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance'
+      antialias,
+      powerPreference: constrained ? 'default' : 'high-performance'
     });
     if (!context) {
       console.warn('PortfolioHero could not initialize because WebGL2 is unavailable.');
@@ -32,11 +41,13 @@ export default function PortfolioHero() {
     const renderer = new THREE.WebGLRenderer({
       canvas,
       context,
-      antialias: true,
+      antialias,
       alpha: true,
-      powerPreference: 'high-performance'
+      powerPreference: constrained ? 'default' : 'high-performance'
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const maxDpr = constrained ? 0.85 : mediumPower ? 1 : 1.35;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    const targetFrameMs = constrained ? 1000 / 30 : mediumPower ? 1000 / 45 : 0;
     renderer.setClearColor(0xdfe2e7, 0);
 
     const scene = new THREE.Scene();
@@ -46,11 +57,11 @@ export default function PortfolioHero() {
 
     function buildPortfolioTextures() {
       const solidCanvas = document.createElement('canvas');
-      solidCanvas.width = TEX_W;
-      solidCanvas.height = TEX_H;
+      solidCanvas.width = textureWidth;
+      solidCanvas.height = textureHeight;
       const outlineCanvas = document.createElement('canvas');
-      outlineCanvas.width = TEX_W;
-      outlineCanvas.height = TEX_H;
+      outlineCanvas.width = textureWidth;
+      outlineCanvas.height = textureHeight;
       const solidCtx = solidCanvas.getContext('2d');
       const outlineCtx = outlineCanvas.getContext('2d');
       const word = 'SHIVAM PANDEY';
@@ -58,8 +69,9 @@ export default function PortfolioHero() {
       const stretchX = 1.16;
 
       function renderText(ctx, outline) {
-        ctx.clearRect(0, 0, TEX_W, TEX_H);
+        ctx.clearRect(0, 0, textureWidth, textureHeight);
         ctx.save();
+        ctx.scale(textureWidth / TEX_W, textureHeight / TEX_H);
         ctx.font = fontSpec;
         ctx.textBaseline = 'alphabetic';
         ctx.textAlign = 'left';
@@ -168,7 +180,7 @@ export default function PortfolioHero() {
       });
     }
 
-    const faceGeo = new THREE.PlaneGeometry(BOX_WIDTH, FACE_HEIGHT, 260, 16);
+    const faceGeo = new THREE.PlaneGeometry(BOX_WIDTH, FACE_HEIGHT, constrained ? 160 : mediumPower ? 180 : 260, constrained ? 10 : mediumPower ? 12 : 16);
     resources.push(faceGeo);
     const redGeo = new THREE.PlaneGeometry(2.9, 6.4);
     const redMat = new THREE.MeshBasicMaterial({
@@ -209,8 +221,8 @@ export default function PortfolioHero() {
     }
 
     function handleResize() {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
+      const width = Math.max(1, canvas.clientWidth || window.innerWidth);
+      const height = Math.max(1, canvas.clientHeight || window.innerHeight);
       const aspect = width / height;
       renderer.setSize(width, height, false);
       camera.aspect = aspect;
@@ -236,16 +248,24 @@ export default function PortfolioHero() {
     // Only render while the hero is on screen and the tab is visible.
     let started = false;
     let visible = true;
-    const animate = () => {
+    let lastRenderAt = 0;
+    const animate = (now = 0) => {
       raf = 0;
       if (disposed || !visible || document.hidden) return;
       raf = window.requestAnimationFrame(animate);
+      if (targetFrameMs && now - lastRenderAt < targetFrameMs) return;
+      lastRenderAt = now;
       const time = clock.getElapsedTime();
       animatedMaterials.forEach((material) => { material.uniforms.uTime.value = time; });
       renderer.render(scene, camera);
     };
     const resume = () => {
-      if (started && !raf && visible && !document.hidden) animate();
+      if (document.hidden) {
+        if (raf) window.cancelAnimationFrame(raf);
+        raf = 0;
+        return;
+      }
+      if (started && !raf && visible) animate();
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;

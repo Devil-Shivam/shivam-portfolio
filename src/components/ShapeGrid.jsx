@@ -16,7 +16,12 @@ const DIRECTIONS = {
 const SQRT3 = Math.sqrt(3);
 const OFFSET = 32768;
 const FAR = 2.5;
-const MAX_PIXELS = 8e6;
+const getPixelBudget = () => {
+  const memory = typeof navigator !== 'undefined' ? (navigator.deviceMemory || 4) : 4;
+  const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
+  const constrained = memory <= 2 || cores <= 4 || (typeof navigator !== 'undefined' && navigator.connection?.saveData);
+  return constrained ? 4.5e6 : 8e6;
+};
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -322,6 +327,7 @@ export default function ShapeGrid({
       last: 0,
       time: 0,
       visible: true,
+      pageVisible: !document.hidden,
       width: 1,
       height: 1,
       ratio: 1,
@@ -349,9 +355,15 @@ export default function ShapeGrid({
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
       const view = viewFor(s.tiltX, s.tiltY, width, height, s.cellSize);
-      let ratio = s.dpr ?? Math.min(window.devicePixelRatio || 1, 2);
+      const memory = navigator.deviceMemory || 4;
+      const cores = navigator.hardwareConcurrency || 4;
+      const constrained = memory <= 2 || cores <= 4 || Boolean(navigator.connection?.saveData);
+      const mediumPower = !constrained && (memory <= 4 || cores <= 6);
+      const hardwareCap = constrained ? 0.85 : mediumPower ? 1.15 : 1.5;
+      let ratio = s.dpr ?? Math.min(window.devicePixelRatio || 1, hardwareCap);
       const pixels = view.width * view.height * ratio * ratio;
-      if (pixels > MAX_PIXELS) ratio *= Math.sqrt(MAX_PIXELS / pixels);
+      const budget = getPixelBudget();
+      if (pixels > budget) ratio *= Math.sqrt(budget / pixels);
       state.width = width;
       state.height = height;
       state.ratio = ratio;
@@ -607,11 +619,10 @@ export default function ShapeGrid({
 
     const frame = now => {
       state.raf = 0;
-      if (!state.alive) return;
+      if (!state.alive || !state.visible || !state.pageVisible) return;
       const s = settingsRef.current;
       const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 1 / 60;
       state.last = now;
-      resize();
       if (!state.started) {
         state.started = true;
         state.startedAt = state.time;
@@ -649,7 +660,7 @@ export default function ShapeGrid({
     };
 
     const wake = () => {
-      if (!state.raf && state.alive && state.visible) state.raf = requestAnimationFrame(frame);
+      if (!state.raf && state.alive && state.visible && state.pageVisible) state.raf = requestAnimationFrame(frame);
     };
 
     const pointFrom = event => {
@@ -706,7 +717,7 @@ export default function ShapeGrid({
 
     const visibility = new IntersectionObserver(entries => {
       state.visible = entries.some(entry => entry.isIntersecting);
-      if (state.visible) wake();
+      if (state.visible && state.pageVisible) wake();
     });
     visibility.observe(container);
 
@@ -714,6 +725,15 @@ export default function ShapeGrid({
     window.addEventListener('pointerdown', onDown, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
     window.addEventListener('blur', onLeave);
+    const onVisibilityChange = () => {
+      state.pageVisible = !document.hidden;
+      if (!state.pageVisible && state.raf) {
+        cancelAnimationFrame(state.raf);
+        state.raf = 0;
+        state.last = 0;
+      } else if (state.visible) wake();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     engineRef.current = {
       redraw: () => {
@@ -735,6 +755,7 @@ export default function ShapeGrid({
       window.removeEventListener('pointerdown', onDown);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('blur', onLeave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       engineRef.current = null;
     };
   }, []);

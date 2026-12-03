@@ -145,6 +145,7 @@ export default function PixelCard({
       last: 0,
       time: 0,
       visible: true,
+      pageVisible: !document.hidden,
       width: 0,
       height: 0,
       ratio: 1,
@@ -186,7 +187,16 @@ export default function PixelCard({
       const rect = container.getBoundingClientRect();
       const width = Math.max(1, Math.round(rect.width));
       const height = Math.max(1, Math.round(rect.height));
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const memory = navigator.deviceMemory || 4;
+      const cores = navigator.hardwareConcurrency || 4;
+      const constrained = Boolean(navigator.connection?.saveData) || memory <= 2 || cores <= 4;
+      const mediumPower = !constrained && (memory <= 4 || cores <= 6);
+      const pixelBudget = constrained ? 3.5e6 : 5e6;
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        constrained ? 0.85 : mediumPower ? 1.15 : 1.5,
+        Math.sqrt(pixelBudget / Math.max(1, width * height))
+      );
       const key = [width, height, ratio, s.gap, s.pixelSize, s.colors.join(',')].join('|');
       if (key === state.key) return;
       state.key = key;
@@ -374,13 +384,12 @@ export default function PixelCard({
 
     const frame = now => {
       state.raf = 0;
-      if (!state.alive) return;
+      if (!state.alive || !state.visible || !state.pageVisible) return;
       const s = settingsRef.current;
       const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 1 / 60;
       state.last = now;
       state.dt = dt;
       state.time += dt;
-      build();
 
       if (state.introAt >= 0 && state.time >= state.introAt) {
         state.introAt = -1;
@@ -419,7 +428,7 @@ export default function PixelCard({
         state.pulses.length > 0 ||
         state.spotPower > 0.002 ||
         Math.abs(state.spotVX) + Math.abs(state.spotVY) > 0.5;
-      if (settling && state.visible) state.raf = requestAnimationFrame(frame);
+      if (settling && state.visible && state.pageVisible) state.raf = requestAnimationFrame(frame);
       else state.last = 0;
     };
 
@@ -486,6 +495,15 @@ export default function PixelCard({
       if (state.mode === 'click' && state.active && !container.contains(event.target)) setActiveState(false);
     };
 
+    const onVisibilityChange = () => {
+      state.pageVisible = !document.hidden;
+      if (!state.pageVisible && state.raf) {
+        cancelAnimationFrame(state.raf);
+        state.raf = 0;
+        state.last = 0;
+      } else if (state.visible) wake();
+    };
+
     const onKey = event => {
       if (state.mode !== 'click' || event.target !== container) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -523,6 +541,7 @@ export default function PixelCard({
     container.addEventListener('pointerdown', onDown);
     container.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const resizeObserver = new ResizeObserver(() => {
       build();
@@ -564,6 +583,7 @@ export default function PixelCard({
       container.removeEventListener('pointerdown', onDown);
       container.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       engineRef.current = null;
     };
   }, []);

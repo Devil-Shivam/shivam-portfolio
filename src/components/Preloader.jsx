@@ -22,6 +22,7 @@ export default function Preloader({ onDone }) {
     let loaded = document.readyState === 'complete';
     let raf = 0;
     let finished = false;
+    let lastCount = 0;
     const onLoad = () => { loaded = true; };
     window.addEventListener('load', onLoad, { once: true });
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
@@ -31,7 +32,7 @@ export default function Preloader({ onDone }) {
     const finish = () => {
       if (finished) return;
       finished = true;
-      setCount(100);
+      if (lastCount !== 100) { lastCount = 100; setCount(100); }
       setPhase('leaving');
       window.setTimeout(() => {
         document.documentElement.classList.remove('is-loading');
@@ -48,7 +49,10 @@ export default function Preloader({ onDone }) {
       const t = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       const target = ready ? Math.round(eased * 100) : Math.min(90, Math.round(eased * 100));
-      setCount((prev) => (target > prev ? target : prev));
+      if (target > lastCount) {
+        lastCount = target;
+        setCount(target);
+      }
       if (ready && t >= 1) {
         finish();
         return;

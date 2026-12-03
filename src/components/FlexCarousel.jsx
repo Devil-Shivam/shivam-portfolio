@@ -336,8 +336,12 @@ const FlexCarousel = ({
     const container = containerRef.current;
     if (!container) return undefined;
 
+    const memory = navigator.deviceMemory || 4;
+    const cores = navigator.hardwareConcurrency || 4;
+    const constrained = Boolean(navigator.connection?.saveData) || memory <= 2 || cores <= 4;
+    const mediumPower = !constrained && (memory <= 4 || cores <= 6);
     const renderer = new Renderer({
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      dpr: Math.min(window.devicePixelRatio || 1, constrained ? 0.85 : mediumPower ? 1.15 : 1.5),
       alpha: true,
       premultipliedAlpha: true,
       antialias: false,
@@ -695,7 +699,8 @@ const FlexCarousel = ({
     const applyResize = () => {
       width = Math.max(1, container.clientWidth);
       height = Math.max(1, container.clientHeight);
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height)));
+      const hardwareCap = constrained ? 0.85 : mediumPower ? 1.15 : 1.5;
+      renderer.dpr = Math.min(window.devicePixelRatio || 1, hardwareCap, Math.sqrt(PIXEL_BUDGET / (width * height)));
       renderer.setSize(width, height);
       target.setSize(Math.max(2, Math.round(width * renderer.dpr)), Math.max(2, Math.round(height * renderer.dpr)));
       lensUniforms.tScene.value = target.texture;

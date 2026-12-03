@@ -30,9 +30,18 @@ const SECTIONS = [
   { id: 'contact', label: 'Contact', num: '05', dark: false }
 ];
 
-// Cap WebGL backgrounds at 1x pixel ratio — they are soft gradients, so this
-// cuts GPU fill cost by up to 4x on retina screens without visible loss.
-const FLUX_DPR = 1;
+// Shader backgrounds are full-screen and noise-heavy. Keep their render scale
+// conservative on constrained GPUs while retaining the original desktop look.
+function getAdaptiveDpr() {
+  if (typeof window === 'undefined') return 1;
+  const memory = navigator.deviceMemory || 4;
+  const cores = navigator.hardwareConcurrency || 4;
+  const saveData = Boolean(navigator.connection?.saveData);
+  if (saveData || memory <= 2 || cores <= 4) return 0.72;
+  if (memory <= 4 || cores <= 6) return 0.85;
+  return 1;
+}
+const FLUX_DPR = getAdaptiveDpr();
 
 function useFinePointer() {
   const [fine, setFine] = useState(() =>
